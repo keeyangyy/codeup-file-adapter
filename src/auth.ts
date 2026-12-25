@@ -17,9 +17,17 @@ const base64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll('+','
 async function digest(s:string) {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))))
 }
-export function permittedRedirect(value:string,local:boolean) {
-  return /^https:\/\/chatgpt\.com\/(?:connector_platform_oauth_redirect|connector\/oauth\/[a-zA-Z0-9_-]+)$/.test(value)
-    || (local && /^http:\/\/(?:localhost|127\.0\.0\.1):\d+\/oauth\/callback(?:\/debug)?$/.test(value))
+// The OAuth provider checks registration and PKCE. Restrict transport separately.
+export function permittedRedirect(value:string) {
+  if(!/^https?:\/\//.test(value) || /[\s\\#]/.test(value)) return false
+  try {
+    const url=new URL(value)
+    const authority=value.split(/[/?]/)[2]
+    if(!authority || authority.includes('@') || url.username || url.password) return false
+    const loopback=['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+    if(!loopback && !/^[a-z0-9.-]+$/i.test(url.hostname)) return false
+    return url.protocol==='https:' || (url.protocol==='http:' && loopback)
+  } catch {return false}
 }
 
 export async function authorize(req:Request,env:Env) {
@@ -32,13 +40,20 @@ export async function authorize(req:Request,env:Env) {
   if(u.pathname==='/authorize') {
     const request=await oauth.parseAuthRequest(new Request(req.url))
     const redirect=u.searchParams.get('redirect_uri')??''
-    if(!permittedRedirect(redirect,local) || u.searchParams.getAll('redirect_uri').length!==1 ||
+    if(!permittedRedirect(redirect) || u.searchParams.getAll('redirect_uri').length!==1 ||
       u.searchParams.get('code_challenge_method')!=='S256' || !u.searchParams.get('code_challenge') ||
       !request.scope.includes('files:read') || u.search.length>2800) return denied()
+    const client=await oauth.lookupClient(request.clientId)
+    if(!client || !client.redirectUris.includes(redirect)) return denied()
     if(req.method==='GET') {
       return new Response(`<!doctype html><meta charset="utf-8"><title>Codeup File Adapter</title>
-      <h1>授权读取仓库文件</h1><p>客户端 ID：${escapeHtml(u.searchParams.get('client_id')??'')}</p>
-      <p>回调地址：${escapeHtml(redirect)}</p><p>允许读取指定仓库的任意分支、标签及历史版本文件。若未主动发起连接，请拒绝。</p>
+      <h1>授权读取仓库文件</h1>
+      <p>请核对接收授权的地址。只批准你刚刚在可信软件中发起的请求。</p>
+      <p>接收方：<strong><bdi>${escapeHtml(new URL(redirect).origin)}</bdi></strong></p>
+      <p>客户端自报名称（未经验证）：<bdi>${escapeHtml(client.clientName || '未提供')}</bdi></p>
+      <p>客户端 ID：${escapeHtml(u.searchParams.get('client_id')??'')}</p>
+      <p>回调地址：<bdi>${escapeHtml(redirect)}</bdi></p><p>允许读取指定仓库的任意分支、标签及历史版本文件。</p>
+      <p>客户端可能保留访问权限，直至授权过期或撤销。</p>
       <form method="post"><button name="choice" value="yes">同意并用 GitHub 验证</button>
       <button name="choice" value="no">拒绝</button></form>`,{headers:{
         // no-referrer makes Chromium send Origin: null on the consent form POST.
@@ -50,7 +65,7 @@ export async function authorize(req:Request,env:Env) {
     if(req.method!=='POST'||req.headers.get('Origin')!==env.ORIGIN||
       (await req.formData()).get('choice')!=='yes') return denied()
     const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)))
-    const data=verifier+'.'+Date.now()+'.'+u.search
+    const data=verifier+'.'+Date.now()+'.'+u.search.replaceAll(';','%3B')
     const params=new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,redirect_uri:callback,
       state:await digest(data),code_challenge:await digest(verifier),code_challenge_method:'S256',scope:''})
     return new Response(null,{status:303,headers:{

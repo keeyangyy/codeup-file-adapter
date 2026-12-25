@@ -6,6 +6,25 @@ Cloudflare Worker 上的只读 MCP 服务，提供 `read_file(repository_id, fil
 - GitHub OAuth 用于确认授权者身份，Cloudflare OAuth Provider 为 MCP 客户端签发令牌；云效只读 PAT 用于访问文件。
 - 不缓存文件正文，单文件限制 1 MiB；保留 BOM 和换行。UTF-8 解码和控制字符检查不能识别所有二进制文件。
 
+## 第三方客户端接入
+
+已部署的服务支持 Streamable HTTP、OAuth 动态客户端注册和 PKCE S256。将示例域名替换为部署方提供的域名。客户端不需要上游密钥，也不要配置静态 Authorization 请求头。
+
+以 Reasonix Studio 为例，在 TOML 配置中添加以下条目。
+
+```toml
+[[plugins]]
+name = "codeup-file-adapter"
+type = "http"
+url = "https://worker.example/mcp"
+```
+
+1. 重新加载配置，在 MCP 面板发起登录，或运行 `reasonix mcp auth codeup-file-adapter`。其他支持上述协议的客户端选择 OAuth 自动发现。若需手填范围，使用 `files:read`。
+2. 核对浏览器中显示的回调地址和访问范围。客户端名称由申请方自报，只批准自己刚发起的连接。使用部署方允许的 GitHub 账号登录。
+3. 在 MCP 面板重连。调用 `read_file` 读取已配置仓库指定分支的 README.md，核对返回正文。
+
+支持注册的 HTTPS 回调和本机 HTTP 回调（127.0.0.1、localhost、[::1]），包括动态端口。注册时和授权时的完整地址必须一致。仅支持自定义 URI 协议或静态令牌的客户端无法直接使用此流程。GitHub OAuth App 的回调始终为 Worker 的 `/callback`。
+
 ## 配置与运行
 
 需要 Node.js 24、Cloudflare Workers 和 KV、GitHub OAuth App 及云效 PAT。PAT 仅授予代码管理的文件只读权限。GitHub OAuth App 不需要仓库权限。

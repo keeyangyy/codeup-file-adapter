@@ -37,10 +37,34 @@ for(const [status,code,error] of [[401,'','UPSTREAM_AUTH_FAILED'],[403,'','PERMI
   [404,'','RESOURCE_NOT_FOUND'],[404,'FileNotFound','FILE_NOT_FOUND'],[404,'BranchNotFound','REF_NOT_FOUND'],
   [404,'RepositoryNotFound','REPOSITORY_NOT_FOUND'],[429,'','RATE_LIMITED']] as const)
   test(error,async()=>assert.rejects(readFile(input,'fixture',repository,async()=>Response.json({code},{status})),new RegExp(error)))
-test('callback host and local isolation',()=>{
-  assert.ok(permittedRedirect('https://chatgpt.com/connector/oauth/abc',false))
-  assert.ok(!permittedRedirect('https://chatgpt.com.evil.invalid/connector/oauth/abc',false))
-  assert.ok(!permittedRedirect('http://localhost:6274/oauth/callback',false))
+for(const uri of ['https://chatgpt.com/connector_platform_oauth_redirect',
+  'https://chatgpt.com/connector/oauth/abc','https://client.example/login/callback',
+  'http://localhost:6274/oauth/callback','http://127.0.0.1:52831/oauth/callback',
+  'http://[::1]:9090/callback']) test('allow registered '+uri,()=>assert.ok(permittedRedirect(uri)))
+
+for(const uri of ['http://client.example/cb','http://localhost.example/cb','http://192.168.0.2/cb',
+  'https://user@client.example/cb','https://client.example/cb#fragment','file:///tmp/cb',
+  'https://a.example;bad/cb','javascript:alert(1)','invalid'])
+  test('reject '+uri,()=>assert.ok(!permittedRedirect(uri)))
+
+test('consent shows the recipient and checks the registered URI',async()=>{
+  const origin='https://worker.example'
+  const uri='http://127.0.0.1:52831/oauth/callback'
+  const params=new URLSearchParams({redirect_uri:uri,client_id:'test',code_challenge:'a'.repeat(43),
+    code_challenge_method:'S256',scope:'files:read'})
+  const env={ORIGIN:origin,OAUTH_PROVIDER:{
+    parseAuthRequest:async()=>({scope:['files:read'],clientId:'test'}),
+    lookupClient:async()=>({clientName:'<script>',redirectUris:[uri]})
+  }} as any
+  const run=()=>authorize(new Request(origin+'/authorize?'+params),env)
+  const res=await run()
+  assert.equal(res.status,200)
+  const html=await res.text()
+  assert.ok(html.includes(uri) && html.includes('&lt;script&gt;'))
+  params.set('redirect_uri','https://different.example/cb')
+  assert.equal((await run()).status,403)
+  params.append('redirect_uri',uri)
+  assert.equal((await run()).status,403)
 })
 test('missing state rejected before any external call',async()=>{
   const origin='https://worker.example'
