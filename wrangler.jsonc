@@ -1,0 +1,11 @@
+{
+  "name":"codeup-file-adapter",
+  "main":"src/index.ts",
+  "compatibility_date":"2026-06-01",
+  "compatibility_flags":["nodejs_compat","global_fetch_strictly_public"],
+  "workers_dev":true,
+  "preview_urls":false,
+  "observability":{"enabled":false},
+  "vars":{"ORIGIN":"","ALLOWED_GITHUB_USER_ID":"","GITHUB_CLIENT_ID":"","CODEUP_ORGANIZATION_ID":"","CODEUP_REPOSITORY_ID":""},
+  "kv_namespaces":[{"binding":"OAUTH_KV","id":"REPLACE_BEFORE_DEPLOY"}]
+}
