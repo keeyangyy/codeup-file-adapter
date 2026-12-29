@@ -29,11 +29,23 @@ url = "https://worker.example/mcp"
 
 需要 Node.js 24、Cloudflare Workers 和 KV、GitHub OAuth App 及云效 PAT。PAT 仅授予代码管理的文件只读权限。GitHub OAuth App 不需要仓库权限。
 
-1. 运行 `npm ci`。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，填写生产地址 `ORIGIN`、GitHub OAuth App 的 `GITHUB_CLIENT_ID`、本人 GitHub 数字 ID `ALLOWED_GITHUB_USER_ID`、云效 `CODEUP_ORGANIZATION_ID`、`CODEUP_REPOSITORY_ID` 和专用 KV ID；模板 vars 已填默认 `CODEUP_API_BASE`（`https://openapi-rdc.aliyuncs.com/oapi/v1/codeup`），换源时修改。生产 GitHub OAuth App 的回调地址为 `ORIGIN` 加 `/callback`。`wrangler.local.jsonc` 被 Git 忽略，不要提交。
-2. 创建独立的本地 GitHub OAuth App，回调为 `http://127.0.0.1:8787/callback`。运行 `pwsh -NoProfile -File ./setup-local.ps1`，按提示输入本地 App 和凭证；本地配置明文保存在被 Git 忽略的 `.dev.vars`，不要提交或粘贴到聊天。脚本不会覆盖已有文件。
-3. 运行 `npm run dev` 进行本地测试。该命令使用本地配置并将 `ORIGIN` 指向本地地址；`.dev.vars` 中的本地凭证覆盖对应变量。运行 `npm test`、`npm run check`、`npm run integration` 和 `npm run bundle` 执行离线测试、类型检查、MCP 客户端测试和打包检查。
-4. 使用 Wrangler 登录后，将云效 PAT 和生产 GitHub Client Secret 分别写入 Worker Secret `CODEUP_PAT` 和 `GITHUB_CLIENT_SECRET`。运行 `npx wrangler deploy --config wrangler.local.jsonc` 部署。Worker 配置不完整时返回 503；不要关闭认证。KV 存放 OAuth 客户端、授权和令牌状态。
-5. 在 ChatGPT 中添加自定义 MCP，地址为生产 `ORIGIN` 加 `/mcp`，使用 OAuth、动态客户端注册和 `files:read` 权限。原有 Codeup 连接继续提供目录等功能。
+1. 运行 `npm ci`。在 [GitHub OAuth Apps](https://github.com/settings/developers) 创建生产应用：主页填 `ORIGIN`，回调填 `ORIGIN` 加 `/callback`。运行 `npx wrangler kv namespace create codeup-file-adapter-oauth`，记下返回的 KV ID。
+2. 复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`（已被 Git 忽略，不要提交），填写 vars 与 KV 绑定（`kv_namespaces[0].id`，binding 保持 `OAUTH_KV`）：
+
+| 字段 | 填写内容 |
+| --- | --- |
+| `kv_namespaces[0].id` | 第 1 步创建的专用 KV ID |
+| `ORIGIN` | 生产 Worker 地址，仅 HTTPS、无末尾斜杠 |
+| `GITHUB_CLIENT_ID` | 第 1 步创建的 GitHub OAuth App Client ID |
+| `ALLOWED_GITHUB_USER_ID` | 允许登录的 GitHub 数字 ID 字符串，可用 `gh api user --jq .id` 查询 |
+| `CODEUP_ORGANIZATION_ID` | 云效组织 ID（字母、数字、下划线或连字符），可在云效组织/代码库设置中确认 |
+| `CODEUP_REPOSITORY_ID` | 云效代码库数字 ID；服务只允许读取该仓库，`read_file` 的 `repository_id` 必须与之一致 |
+| `CODEUP_API_BASE` | 云效 Codeup OpenAPI 基址，默认 `https://openapi-rdc.aliyuncs.com/oapi/v1/codeup`；换源时修改，须为不含查询参数和锚点的 HTTPS 地址 |
+
+3. 创建独立的本地 GitHub OAuth App，回调为 `http://127.0.0.1:8787/callback`。运行 `pwsh -NoProfile -File ./setup-local.ps1`，按提示输入本地 App 和凭证；本地配置明文保存在被 Git 忽略的 `.dev.vars`，不要提交或粘贴到聊天。脚本不会覆盖已有文件。
+4. 运行 `npm run dev` 进行本地测试。该命令使用本地配置并将 `ORIGIN` 指向本地地址；`.dev.vars` 中的本地凭证覆盖对应变量。运行 `npm test`、`npm run check`、`npm run integration` 和 `npm run bundle` 执行离线测试、类型检查、MCP 客户端测试和打包检查。
+5. 使用 Wrangler 登录后，写入两个 Worker Secret：`CODEUP_PAT`（云效只读 PAT）和 `GITHUB_CLIENT_SECRET`（生产 GitHub OAuth App 的 Client Secret）。运行 `npx wrangler deploy --config wrangler.local.jsonc` 部署。Worker 配置或密钥缺失、不完整时返回 503；不要关闭认证。KV 存放 OAuth 客户端、授权和令牌状态。
+6. 在 ChatGPT 中添加自定义 MCP，地址为生产 `ORIGIN` 加 `/mcp`，使用 OAuth、动态客户端注册和 `files:read` 权限。原有 Codeup 连接继续提供目录等功能。
 
 ## 验证与限制
 
