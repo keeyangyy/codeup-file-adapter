@@ -48,7 +48,8 @@ test('local OAuth registration, consent and callback guards',async t=>{
 test('authenticated MCP vs direct API',async()=>{
   const token=process.env.MCP_ACCESS_TOKEN,pat=process.env.CODEUP_PAT
   const organizationId=process.env.CODEUP_ORGANIZATION_ID,repositoryId=process.env.CODEUP_REPOSITORY_ID
-  assert.ok(token&&pat&&organizationId&&repositoryId,'Missing test credentials or repository configuration')
+  const apiBase=process.env.CODEUP_API_BASE
+  assert.ok(token&&pat&&organizationId&&repositoryId&&apiBase,'Missing test credentials or repository configuration')
   const client=new Client({name:'live-verifier',version:'1'})
   const transport=new StreamableHTTPClientTransport(url,{requestInit:{redirect:'error',headers:{Authorization:'Bearer '+token}}})
   try {
@@ -63,7 +64,7 @@ test('authenticated MCP vs direct API',async()=>{
         continue
       }
       assert.ok(!result.isError&&item.type==='text')
-      const source=await readFile(input,pat,{organizationId,repositoryId})
+      const source=await readFile(input,pat,{organizationId,repositoryId,apiBase})
       assert.ok(source.length>0&&source===item.text,'Body mismatch')
       console.log(file_path,Buffer.byteLength(source),createHash('sha256').update(source).digest('hex'))
     }

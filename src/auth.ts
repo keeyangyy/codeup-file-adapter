@@ -5,6 +5,7 @@ export interface Env {
   GITHUB_CLIENT_SECRET:string
   ALLOWED_GITHUB_USER_ID:string
   CODEUP_PAT:string
+  CODEUP_API_BASE:string
   CODEUP_ORGANIZATION_ID:string
   CODEUP_REPOSITORY_ID:string
   OAUTH_KV:KVNamespace

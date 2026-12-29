@@ -37,7 +37,7 @@ const server=createServer(async(req,res)=>{
     const {vars}=JSON.parse(readFileSync('wrangler.local.jsonc','utf8'))
     const test=spawnSync(process.execPath,['--test','tests/live.test.ts'],{stdio:'inherit',
       env:{...process.env,CODEUP_ORGANIZATION_ID:vars.CODEUP_ORGANIZATION_ID,
-        CODEUP_REPOSITORY_ID:vars.CODEUP_REPOSITORY_ID,MCP_URL:resource,MCP_ACCESS_TOKEN:access_token}})
+        CODEUP_REPOSITORY_ID:vars.CODEUP_REPOSITORY_ID,CODEUP_API_BASE:vars.CODEUP_API_BASE,MCP_URL:resource,MCP_ACCESS_TOKEN:access_token}})
     process.exitCode=test.status??1
   })
 })

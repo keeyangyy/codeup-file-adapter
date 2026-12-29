@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fileUrl,decode,readFile,limit,textResult} from '../src/codeup.ts'
+import {fileUrl,decode,readFile,limit,textResult,normalizeApiBase} from '../src/codeup.ts'
 import {authorize,permittedRedirect} from '../src/auth.ts'
-const repository={organizationId:'example-org',repositoryId:'12345'}
+const repository={organizationId:'example-org',repositoryId:'12345',apiBase:'https://openapi-rdc.aliyuncs.com/oapi/v1/codeup'}
 const input={repository_id:'12345',file_path:'+pkg/Example.m',ref:'master'}
 const raw='\ufeffclassdef Example\r\n% 中文 🧪\nend\n'
 const blob=(s:string)=>({content:Buffer.from(s).toString('base64'),size:String(Buffer.byteLength(s)),encoding:'base64'})
@@ -13,6 +13,13 @@ test('path encoded once, ref isolated',()=>{
   assert.equal(decodeURIComponent(url.pathname.split('/').pop()!),'中文 a.m')
 })
 test('deny other repositories',()=>assert.throws(()=>fileUrl({...input,repository_id:'1'},repository),/NOT_ALLOWED/))
+test('api base is configurable and validated',()=>{
+  const custom={...repository,apiBase:'https://codeup.example/api/v1/codeup/'}
+  assert.equal(fileUrl(input,custom),
+    'https://codeup.example/api/v1/codeup/organizations/example-org/repositories/12345/files/%2Bpkg%2FExample.m?ref=master')
+  for(const value of ['','http://codeup.example/api','https://user@codeup.example/api',
+    'https://codeup.example/api?x=1','not-a-url']) assert.throws(()=>normalizeApiBase(value),/INVALID_API_BASE/)
+})
 for(const file_path of ['','/root','..','a/../b','%2e%2e/a','a//b','C:/temp','a\\b','a\x00b'])
   test('deny '+JSON.stringify(file_path),()=>assert.throws(()=>fileUrl({...input,file_path},repository),/INVALID_PATH/))
 for(const s of ['',raw,'x'.repeat(limit)]) test('roundtrip bytes '+s.length,()=>{

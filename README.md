@@ -29,7 +29,7 @@ url = "https://worker.example/mcp"
 
 需要 Node.js 24、Cloudflare Workers 和 KV、GitHub OAuth App 及云效 PAT。PAT 仅授予代码管理的文件只读权限。GitHub OAuth App 不需要仓库权限。
 
-1. 运行 `npm ci`。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，填写生产地址 `ORIGIN`、GitHub OAuth App 的 `GITHUB_CLIENT_ID`、本人 GitHub 数字 ID `ALLOWED_GITHUB_USER_ID`、云效 `CODEUP_ORGANIZATION_ID`、`CODEUP_REPOSITORY_ID` 和专用 KV ID。生产 GitHub OAuth App 的回调地址为 `ORIGIN` 加 `/callback`。`wrangler.local.jsonc` 被 Git 忽略，不要提交。
+1. 运行 `npm ci`。复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`，填写生产地址 `ORIGIN`、GitHub OAuth App 的 `GITHUB_CLIENT_ID`、本人 GitHub 数字 ID `ALLOWED_GITHUB_USER_ID`、云效 `CODEUP_ORGANIZATION_ID`、`CODEUP_REPOSITORY_ID` 和专用 KV ID；模板 vars 已填默认 `CODEUP_API_BASE`（`https://openapi-rdc.aliyuncs.com/oapi/v1/codeup`），换源时修改。生产 GitHub OAuth App 的回调地址为 `ORIGIN` 加 `/callback`。`wrangler.local.jsonc` 被 Git 忽略，不要提交。
 2. 创建独立的本地 GitHub OAuth App，回调为 `http://127.0.0.1:8787/callback`。运行 `pwsh -NoProfile -File ./setup-local.ps1`，按提示输入本地 App 和凭证；本地配置明文保存在被 Git 忽略的 `.dev.vars`，不要提交或粘贴到聊天。脚本不会覆盖已有文件。
 3. 运行 `npm run dev` 进行本地测试。该命令使用本地配置并将 `ORIGIN` 指向本地地址；`.dev.vars` 中的本地凭证覆盖对应变量。运行 `npm test`、`npm run check`、`npm run integration` 和 `npm run bundle` 执行离线测试、类型检查、MCP 客户端测试和打包检查。
 4. 使用 Wrangler 登录后，将云效 PAT 和生产 GitHub Client Secret 分别写入 Worker Secret `CODEUP_PAT` 和 `GITHUB_CLIENT_SECRET`。运行 `npx wrangler deploy --config wrangler.local.jsonc` 部署。Worker 配置不完整时返回 503；不要关闭认证。KV 存放 OAuth 客户端、授权和令牌状态。

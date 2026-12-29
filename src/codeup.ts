@@ -1,8 +1,17 @@
 export type Input = {repository_id:string, file_path:string, ref:string}
-export type Repository = {organizationId:string, repositoryId:string}
+export type Repository = {organizationId:string, repositoryId:string, apiBase:string}
 export const limit = 1024 * 1024
 export class FileError extends Error {}
 function fail(code:string):never { throw new FileError(code) }
+
+export function normalizeApiBase(value:string) {
+  if (typeof value!=='string' || !value || value.length>512) fail('INVALID_API_BASE')
+  let url: URL
+  try { url=new URL(value) } catch { fail('INVALID_API_BASE') }
+  if (url.protocol!=='https:' || url.username || url.password || url.search || url.hash)
+    fail('INVALID_API_BASE')
+  return url.toString().replace(/\/+$/,'')
+}
 
 export function fileUrl({repository_id,file_path,ref}:Input, repository:Repository) {
   if (repository_id !== repository.repositoryId) fail('REPOSITORY_NOT_ALLOWED')
@@ -10,7 +19,7 @@ export function fileUrl({repository_id,file_path,ref}:Input, repository:Reposito
       || /^[a-z]:/i.test(file_path) || file_path.split('/').some(s=>!s||s==='.'||s==='..'))
     fail('INVALID_PATH')
   if (!ref.trim() || ref.length>512 || /[\x00-\x1f]/.test(ref)) fail('INVALID_REF')
-  const base = `https://openapi-rdc.aliyuncs.com/oapi/v1/codeup/organizations/${encodeURIComponent(repository.organizationId)}/repositories/${encodeURIComponent(repository.repositoryId)}/files/`
+  const base = `${normalizeApiBase(repository.apiBase)}/organizations/${encodeURIComponent(repository.organizationId)}/repositories/${encodeURIComponent(repository.repositoryId)}/files/`
   return base + encodeURIComponent(file_path) + '?' + new URLSearchParams({ref})
 }
 
